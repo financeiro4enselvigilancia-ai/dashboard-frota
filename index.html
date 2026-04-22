@@ -1,0 +1,942 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Frota Tática — Painel Operacional</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root {
+  --bg:      #07090f;
+  --s1:      #0c0f18;
+  --s2:      #111520;
+  --s3:      #171c2a;
+  --border:  #1d2435;
+  --gold:    #f5a623;
+  --cyan:    #22d3ee;
+  --green:   #4ade80;
+  --rose:    #fb7185;
+  --purple:  #c084fc;
+  --blue:    #60a5fa;
+  --text:    #e2e8f0;
+  --muted:   #64748b;
+  --dim:     #2d3748;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+
+body{
+  background:var(--bg);
+  color:var(--text);
+  font-family:'Outfit',sans-serif;
+  min-height:100vh;
+  overflow-x:hidden;
+}
+body::before{
+  content:'';position:fixed;inset:0;pointer-events:none;
+  background:
+    radial-gradient(ellipse 60% 40% at 5% 5%,  rgba(245,166,35,.07) 0%,transparent 55%),
+    radial-gradient(ellipse 50% 35% at 95% 95%, rgba(34,211,238,.05) 0%,transparent 55%),
+    radial-gradient(ellipse 40% 30% at 50% 50%, rgba(96,165,250,.03) 0%,transparent 60%);
+}
+
+/* ════════════════ HEADER ════════════════ */
+header{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:16px 32px;
+  border-bottom:1px solid var(--border);
+  background:rgba(7,9,15,.92);
+  backdrop-filter:blur(16px);
+  position:sticky;top:0;z-index:300;
+}
+.brand{display:flex;align-items:center;gap:12px}
+.brand-hex{
+  width:34px;height:34px;flex-shrink:0;
+  background:var(--gold);
+  clip-path:polygon(50% 0%,100% 25%,100% 75%,50% 100%,0% 75%,0% 25%);
+  display:flex;align-items:center;justify-content:center;font-size:15px;
+}
+.brand-name{font-family:'Bebas Neue';font-size:19px;letter-spacing:3px}
+.brand-sub{font-size:9px;color:var(--muted);letter-spacing:3px;text-transform:uppercase;margin-top:1px}
+.hright{display:flex;align-items:center;gap:10px}
+.badge{
+  font-family:'JetBrains Mono';font-size:10px;color:var(--muted);
+  background:var(--s2);border:1px solid var(--border);
+  padding:5px 11px;border-radius:6px;
+}
+#refreshBtn{
+  display:flex;align-items:center;gap:6px;
+  background:var(--gold);color:#000;border:none;
+  padding:7px 16px;border-radius:7px;
+  font-family:'Outfit';font-size:11px;font-weight:700;
+  letter-spacing:1px;text-transform:uppercase;cursor:pointer;
+  transition:background .2s,transform .2s;
+}
+#refreshBtn:hover{background:#d48b18;transform:translateY(-1px)}
+#refreshBtn:disabled{opacity:.45;cursor:not-allowed;transform:none}
+.spin{animation:spin .7s linear infinite;display:inline-block}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ════════════════ STATUS BAR ════════════════ */
+#statusBar{
+  padding:6px 32px;font-size:10px;
+  font-family:'JetBrains Mono';
+  display:flex;align-items:center;gap:8px;min-height:28px;
+  border-bottom:1px solid var(--border);
+  transition:background .3s;
+}
+#statusBar.idle{color:var(--muted)}
+#statusBar.loading{color:var(--gold);background:rgba(245,166,35,.04)}
+#statusBar.ok{color:var(--green);background:rgba(74,222,128,.04)}
+#statusBar.err{color:var(--rose);background:rgba(251,113,133,.05)}
+.sdot{width:5px;height:5px;border-radius:50%;background:currentColor;flex-shrink:0}
+.sdot.pulse{animation:pulse 1.4s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.2}}
+
+/* ════════════════ NAV TABS ════════════════ */
+.tabs{
+  display:flex;gap:0;
+  border-bottom:1px solid var(--border);
+  background:var(--s1);
+  padding:0 32px;
+  overflow-x:auto;
+}
+.tab{
+  padding:12px 20px;font-size:11px;font-weight:600;
+  letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);
+  border-bottom:2px solid transparent;cursor:pointer;
+  white-space:nowrap;transition:color .2s,border-color .2s;
+  background:none;border-top:none;border-left:none;border-right:none;
+  font-family:'Outfit';
+}
+.tab:hover{color:var(--text)}
+.tab.active{color:var(--gold);border-bottom-color:var(--gold)}
+
+/* ════════════════ MAIN ════════════════ */
+main{padding:24px 32px;max-width:1600px;margin:0 auto}
+.view{display:none}
+.view.active{display:block}
+
+/* ════════════════ PAGE TITLE ════════════════ */
+.ptitle{display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:24px}
+.ptitle h1{font-family:'Bebas Neue';font-size:44px;letter-spacing:2px;line-height:1}
+.ptitle h1 em{color:var(--gold);font-style:normal}
+.ptitle p{font-size:11px;color:var(--muted);letter-spacing:2px;margin-top:3px}
+.live-badge{
+  display:flex;align-items:center;gap:8px;
+  background:var(--s2);border:1px solid var(--border);
+  padding:7px 14px;border-radius:8px;
+}
+.live-dot{width:6px;height:6px;border-radius:50%;background:var(--green);
+  box-shadow:0 0 7px var(--green);animation:pulse 2s infinite}
+.live-badge span{font-size:10px;color:var(--muted);font-family:'JetBrains Mono'}
+
+/* ════════════════ KPI ROW ════════════════ */
+.kpi-row{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:20px}
+.kpi{
+  background:var(--s1);border:1px solid var(--border);
+  border-radius:11px;padding:16px 18px;
+  position:relative;overflow:hidden;cursor:default;
+  transition:border-color .2s,transform .2s;
+}
+.kpi:hover{border-color:var(--kc,var(--gold));transform:translateY(-2px)}
+.kpi::after{
+  content:'';position:absolute;bottom:0;left:0;right:0;height:2px;
+  background:var(--kc,var(--gold));
+  transform:scaleX(0);transform-origin:left;transition:transform .6s ease;
+}
+.kpi.ready::after{transform:scaleX(1)}
+.kpi-ico{position:absolute;top:12px;right:14px;font-size:18px;opacity:.15}
+.kpi-lbl{font-size:8px;letter-spacing:2.5px;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
+.kpi-val{font-family:'Bebas Neue';font-size:34px;letter-spacing:1px;line-height:1}
+.kpi-sub{font-size:9px;color:var(--muted);margin-top:4px}
+.skel{
+  display:inline-block;background:linear-gradient(90deg,var(--s3) 25%,var(--dim) 50%,var(--s3) 75%);
+  background-size:200% 100%;animation:shimmer 1.5s infinite;
+  border-radius:4px;color:transparent;min-width:70px;
+}
+@keyframes shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
+
+/* ════════════════ GRID LAYOUTS ════════════════ */
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-bottom:16px}
+.g13{display:grid;grid-template-columns:1.4fr 1fr;gap:16px;margin-bottom:16px}
+.g31{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-bottom:16px}
+
+/* ════════════════ CARD ════════════════ */
+.card{
+  background:var(--s1);border:1px solid var(--border);
+  border-radius:11px;padding:20px;
+}
+.ctitle{
+  font-size:8px;letter-spacing:2.5px;text-transform:uppercase;color:var(--muted);
+  margin-bottom:16px;display:flex;align-items:center;gap:7px;
+}
+.ctitle::before{content:'';width:3px;height:3px;border-radius:50%;background:var(--gold)}
+.cwrap{position:relative}
+
+/* ════════════════ CITY SECTION ════════════════ */
+.city-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:16px}
+.city-card{
+  background:var(--s1);border:1px solid var(--border);
+  border-radius:11px;padding:16px;
+  border-top:3px solid var(--cc,var(--gold));
+  transition:transform .2s,border-color .2s;
+}
+.city-card:hover{transform:translateY(-2px)}
+.city-name{font-size:9px;letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin-bottom:12px;font-weight:600}
+.city-total{font-family:'Bebas Neue';font-size:36px;color:var(--cc,var(--gold));line-height:1;margin-bottom:10px}
+.city-total-lbl{font-size:8px;color:var(--muted);letter-spacing:1px;text-transform:uppercase;margin-bottom:10px}
+.event-row{display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid var(--border)}
+.event-row:last-child{border-bottom:none}
+.event-lbl{font-size:9px;color:var(--muted);letter-spacing:.5px}
+.event-val{font-family:'JetBrains Mono';font-size:11px;color:var(--text);font-weight:500}
+.event-val.alarm{color:var(--rose)}
+.event-val.contrat{color:var(--cyan)}
+.event-val.cortesia{color:var(--purple)}
+
+/* ════════════════ FUEL SECTION ════════════════ */
+.fuel-row{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+.fuel-card{
+  background:var(--s1);border:1px solid var(--border);
+  border-radius:11px;padding:16px;
+  display:flex;flex-direction:column;gap:6px;
+  transition:transform .2s;
+}
+.fuel-card:hover{transform:translateY(-2px)}
+.fuel-sector{font-size:9px;letter-spacing:2px;text-transform:uppercase;color:var(--muted);font-weight:600}
+.fuel-total{font-family:'Bebas Neue';font-size:30px;line-height:1}
+.fuel-avg{font-size:9px;color:var(--muted)}
+.fuel-bar-bg{height:4px;background:var(--s3);border-radius:2px;margin-top:4px}
+.fuel-bar-fill{height:100%;border-radius:2px;transition:width 1.2s cubic-bezier(.16,1,.3,1)}
+
+/* ════════════════ TABLE ════════════════ */
+.tbl-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+thead th{
+  font-size:7px;letter-spacing:2px;text-transform:uppercase;
+  color:var(--muted);padding:6px 9px;text-align:left;
+  border-bottom:1px solid var(--border);white-space:nowrap;
+}
+tbody td{
+  padding:9px 9px;font-size:11px;
+  border-bottom:1px solid rgba(29,36,53,.5);
+  white-space:nowrap;
+}
+tbody tr:last-child td{border-bottom:none}
+tbody tr:hover td{background:rgba(255,255,255,.018)}
+.pill{display:inline-block;padding:1px 7px;border-radius:3px;
+  font-size:9px;font-weight:700;font-family:'JetBrains Mono'}
+.p-gold{background:rgba(245,166,35,.15);color:var(--gold)}
+.p-cyan{background:rgba(34,211,238,.15);color:var(--cyan)}
+.p-rose{background:rgba(251,113,133,.15);color:var(--rose)}
+.p-green{background:rgba(74,222,128,.15);color:var(--green)}
+.p-dim{background:rgba(45,55,72,.4);color:var(--muted)}
+.p-obs{background:rgba(192,132,252,.12);color:var(--purple);
+  max-width:160px;overflow:hidden;text-overflow:ellipsis;
+  display:inline-block;vertical-align:middle}
+
+/* ════════════════ MINI BARS ════════════════ */
+.mini-bar-item{margin-bottom:11px}
+.mini-bar-item:last-child{margin-bottom:0}
+.mbrow{display:flex;justify-content:space-between;margin-bottom:4px}
+.mblbl{font-size:9px;font-weight:600;letter-spacing:.8px;text-transform:uppercase}
+.mbval{font-family:'JetBrains Mono';font-size:11px;color:var(--gold)}
+.mbbg{height:4px;background:var(--s3);border-radius:2px;overflow:hidden}
+.mbfill{height:100%;border-radius:2px;transition:width 1.2s cubic-bezier(.16,1,.3,1)}
+
+/* ════════════════ EMPTY / LOADING ════════════════ */
+.empty{display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:48px;color:var(--muted);gap:10px}
+.empty .ico{font-size:32px;opacity:.25}
+.empty p{font-size:11px;letter-spacing:1px}
+
+/* ════════════════ FOOTER ════════════════ */
+footer{
+  padding:16px 32px;border-top:1px solid var(--border);margin-top:16px;
+  display:flex;justify-content:space-between;
+  font-size:9px;color:var(--dim);font-family:'JetBrains Mono';letter-spacing:1px;
+}
+
+/* ════════════════ ANIMATIONS ════════════════ */
+@keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+.fa{animation:fadeUp .35s ease both}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="brand-hex">🚛</div>
+    <div>
+      <div class="brand-name">FROTA TÁTICA</div>
+      <div class="brand-sub">Painel Operacional ao Vivo</div>
+    </div>
+  </div>
+  <div class="hright">
+    <div class="badge" id="lastUpdate">—</div>
+    <button id="refreshBtn" onclick="loadData()">
+      <span id="ricon">↻</span> Atualizar
+    </button>
+  </div>
+</header>
+
+<div id="statusBar" class="idle">
+  <div class="sdot"></div>
+  <span id="statusTxt">Inicializando...</span>
+</div>
+
+<div class="tabs">
+  <button class="tab active" onclick="showTab('visao')">Visão Geral</button>
+  <button class="tab" onclick="showTab('cidades')">Cidades & Eventos</button>
+  <button class="tab" onclick="showTab('combustivel')">Combustível</button>
+  <button class="tab" onclick="showTab('historico')">Histórico Completo</button>
+</div>
+
+<main>
+
+<!-- ══════════ ABA 1: VISÃO GERAL ══════════ -->
+<div class="view active" id="view-visao">
+  <div class="ptitle">
+    <div>
+      <h1>DESLOCAMENTOS <em>&</em> CUSTOS</h1>
+      <p id="sub1">CARREGANDO DADOS...</p>
+    </div>
+    <div class="live-badge">
+      <div class="live-dot"></div>
+      <span>RELATÓRIO DESLOCAMENTO/2026</span>
+    </div>
+  </div>
+
+  <div class="kpi-row">
+    <div class="kpi" style="--kc:var(--gold)">
+      <div class="kpi-ico">🛣️</div>
+      <div class="kpi-lbl">Total Deslocamentos</div>
+      <div class="kpi-val skel" id="k1">00000</div>
+      <div class="kpi-sub" id="k1s">—</div>
+    </div>
+    <div class="kpi" style="--kc:var(--rose)">
+      <div class="kpi-ico">⛽</div>
+      <div class="kpi-lbl">Combustível Total</div>
+      <div class="kpi-val skel" id="k2">R$0</div>
+      <div class="kpi-sub" id="k2s">—</div>
+    </div>
+    <div class="kpi" style="--kc:var(--cyan)">
+      <div class="kpi-ico">🔧</div>
+      <div class="kpi-lbl">Manutenção Total</div>
+      <div class="kpi-val skel" id="k3">R$0</div>
+      <div class="kpi-sub" id="k3s">—</div>
+    </div>
+    <div class="kpi" style="--kc:var(--green)">
+      <div class="kpi-ico">📅</div>
+      <div class="kpi-lbl">Semanas Registradas</div>
+      <div class="kpi-val skel" id="k4">0</div>
+      <div class="kpi-sub" id="k4s">—</div>
+    </div>
+    <div class="kpi" style="--kc:var(--purple)">
+      <div class="kpi-ico">🚨</div>
+      <div class="kpi-lbl">Total de Alarmes</div>
+      <div class="kpi-val skel" id="k5">0</div>
+      <div class="kpi-sub" id="k5s">—</div>
+    </div>
+  </div>
+
+  <div class="g13">
+    <div class="card fa">
+      <div class="ctitle">Deslocamentos Totais por Semana</div>
+      <div class="cwrap" style="height:230px"><canvas id="cWeek"></canvas></div>
+    </div>
+    <div class="card fa">
+      <div class="ctitle">Distribuição por Região</div>
+      <div id="cityMinisBars"></div>
+    </div>
+  </div>
+
+  <div class="g2">
+    <div class="card fa">
+      <div class="ctitle">Combustível por Setor — Última Semana</div>
+      <div class="cwrap" style="height:190px"><canvas id="cFuelSector"></canvas></div>
+    </div>
+    <div class="card fa">
+      <div class="ctitle">Tipos de Evento — Acumulado</div>
+      <div class="cwrap" style="height:190px"><canvas id="cEventType"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ ABA 2: CIDADES & EVENTOS ══════════ -->
+<div class="view" id="view-cidades">
+  <div class="ptitle">
+    <div><h1>CIDADES <em>&</em> EVENTOS</h1><p>DESLOCAMENTOS POR TIPO E REGIÃO</p></div>
+  </div>
+  <div class="city-grid" id="cityCards"></div>
+  <div class="g2">
+    <div class="card fa">
+      <div class="ctitle">Alarmes por Região — Evolução Semanal</div>
+      <div class="cwrap" style="height:220px"><canvas id="cAlarmes"></canvas></div>
+    </div>
+    <div class="card fa">
+      <div class="ctitle">Rondas Contratadas vs Cortesias</div>
+      <div class="cwrap" style="height:220px"><canvas id="cRondas"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ ABA 3: COMBUSTÍVEL ══════════ -->
+<div class="view" id="view-combustivel">
+  <div class="ptitle">
+    <div><h1>COMBUSTÍVEL <em>POR SETOR</em></h1><p>EQUIPE TÁTICA · SUPERVISÃO · TÉCNICA · COMERCIAL</p></div>
+  </div>
+  <div class="fuel-row" id="fuelCards"></div>
+  <div class="g2">
+    <div class="card fa">
+      <div class="ctitle">Evolução Semanal por Setor</div>
+      <div class="cwrap" style="height:240px"><canvas id="cFuelEvol"></canvas></div>
+    </div>
+    <div class="card fa">
+      <div class="ctitle">Participação por Setor (Total Acumulado)</div>
+      <div class="cwrap" style="height:240px"><canvas id="cFuelPie"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ ABA 4: HISTÓRICO ══════════ -->
+<div class="view" id="view-historico">
+  <div class="ptitle">
+    <div><h1>HISTÓRICO <em>COMPLETO</em></h1><p id="sub4">—</p></div>
+  </div>
+  <div class="card fa">
+    <div class="ctitle">Todos os Registros</div>
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Semana</th>
+            <th>Grav. Alarm</th><th>Grav. Cont</th><th>Grav. Cort</th>
+            <th>Cach. Alarm</th><th>Cach. Cont</th><th>Cach. Cort</th>
+            <th>Can. Alarm</th><th>Can. Cont</th><th>Can. Cort</th>
+            <th>POA C/L/N Alarm</th><th>POA C/L/N Cont</th><th>POA C/L/N Cort</th>
+            <th>POA O/S Alarm</th><th>POA O/S Cont</th><th>POA O/S Cort</th>
+            <th>Total Desloc.</th>
+            <th>Comb. Tática</th><th>Comb. Técnica</th><th>Comb. Superv.</th><th>Comb. Comerc.</th>
+            <th>Manutenção</th><th>Obs</th>
+          </tr>
+        </thead>
+        <tbody id="tBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+</main>
+
+<footer>
+  <span>FROTA TÁTICA · ENSEL VIGILÂNCIA · 2026</span>
+  <span id="footerR">—</span>
+</footer>
+
+<script>
+// ══════════════════════════════════════════
+//  CONFIG
+// ══════════════════════════════════════════
+const SHEET_ID = '1KmskQ1VFPZfSzfXEfyFUFlnQh3Cc-aHOpX5nkI-lBRU';
+const CSV_URL  = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=Sheet1`;
+
+// Atualiza automaticamente a cada 5 minutos
+setInterval(loadData, 5 * 60 * 1000);
+
+const COLORS = {
+  gravatai: '#f5a623',
+  cachoe:   '#22d3ee',
+  canoas:   '#4ade80',
+  poaCLN:   '#fb7185',
+  poaOZS:   '#c084fc',
+  tatica:   '#f5a623',
+  tecnica:  '#22d3ee',
+  superv:   '#4ade80',
+  comerc:   '#c084fc',
+};
+
+let charts = {};
+let allRows = [];
+
+// ══════════════════════════════════════════
+//  STATUS & UI HELPERS
+// ══════════════════════════════════════════
+function setStatus(type, msg) {
+  const bar = document.getElementById('statusBar');
+  const dot = bar.querySelector('.sdot');
+  bar.className = type;
+  dot.className = 'sdot' + (type === 'loading' ? ' pulse' : '');
+  document.getElementById('statusTxt').textContent = msg;
+}
+
+function showTab(name) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('view-' + name).classList.add('active');
+  event.target.classList.add('active');
+}
+
+function kpi(id, val, sub) {
+  const el = document.getElementById(id);
+  el.classList.remove('skel');
+  el.textContent = val;
+  if (sub !== undefined) document.getElementById(id + 's').textContent = sub;
+  el.closest('.kpi').classList.add('ready');
+}
+
+function R(n) {
+  if (!n && n !== 0) return '—';
+  return 'R$ ' + Number(n).toLocaleString('pt-BR', {minimumFractionDigits:2, maximumFractionDigits:2});
+}
+function N(v) { return parseFloat(String(v).replace(',','.')) || 0; }
+function fmt(n) { return Number(n).toLocaleString('pt-BR'); }
+
+function destroyChart(id) {
+  if (charts[id]) { charts[id].destroy(); delete charts[id]; }
+}
+
+function tooltipCfg() {
+  return {
+    backgroundColor:'#0c0f18', borderColor:'#1d2435', borderWidth:1,
+    titleColor:'#e2e8f0', bodyColor:'#94a3b8',
+    titleFont:{family:'JetBrains Mono',size:10},
+    bodyFont:{family:'JetBrains Mono',size:10}, padding:10
+  };
+}
+
+function scalesCfg(yCallback) {
+  return {
+    x: { ticks:{color:'#64748b',font:{size:9,family:'JetBrains Mono'}}, grid:{color:'#111520'} },
+    y: { ticks:{color:'#64748b',font:{size:9}, callback: yCallback || (v=>v)}, grid:{color:'#111520'} }
+  };
+}
+
+// ══════════════════════════════════════════
+//  FETCH & PARSE CSV
+// ══════════════════════════════════════════
+async function loadData() {
+  const btn  = document.getElementById('refreshBtn');
+  const icon = document.getElementById('ricon');
+  btn.disabled = true;
+  icon.className = 'spin'; icon.textContent = '↻';
+  setStatus('loading', 'Buscando dados do Google Sheets...');
+
+  try {
+    const res = await fetch(CSV_URL + '&cacheBust=' + Date.now());
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const text = await res.text();
+    allRows = parseCSV(text);
+    if (!allRows.length) throw new Error('Nenhum dado encontrado');
+
+    render(allRows);
+    setStatus('ok', `✓ ${allRows.length} registros carregados · ${new Date().toLocaleString('pt-BR')}`);
+    document.getElementById('lastUpdate').textContent = 'Atualizado: ' + new Date().toLocaleTimeString('pt-BR');
+
+  } catch(e) {
+    console.error(e);
+    setStatus('err', '⚠ Erro ao buscar planilha: ' + e.message + '. Verifique se está pública para leitura.');
+  } finally {
+    btn.disabled = false;
+    icon.className = ''; icon.textContent = '↻';
+  }
+}
+
+function parseCSV(raw) {
+  const lines = raw.trim().split('\n');
+  if (lines.length < 2) return [];
+
+  // Parse a linha respeitando vírgulas dentro de aspas
+  function parseLine(line) {
+    const cells = []; let cur = ''; let inQ = false;
+    for (let i = 0; i < line.length; i++) {
+      const c = line[i];
+      if (c === '"') { inQ = !inQ; }
+      else if (c === ',' && !inQ) { cells.push(cur.trim()); cur = ''; }
+      else cur += c;
+    }
+    cells.push(cur.trim());
+    return cells;
+  }
+
+  const headers = parseLine(lines[0]).map(h => h.replace(/^"|"$/g,'').trim());
+  const rows = [];
+
+  for (let i = 1; i < lines.length; i++) {
+    const vals = parseLine(lines[i]).map(v => v.replace(/^"|"$/g,'').trim());
+    if (vals.every(v => !v)) continue;
+    const obj = {};
+    headers.forEach((h, idx) => obj[h] = vals[idx] || '');
+    // só inclui linhas com data de início
+    if (obj['DATA INICIO']) rows.push(obj);
+  }
+  return rows;
+}
+
+// ══════════════════════════════════════════
+//  MAPEAMENTO DE COLUNAS
+// ══════════════════════════════════════════
+function col(row, ...keys) {
+  for (const k of keys) {
+    for (const rk of Object.keys(row)) {
+      if (rk.toUpperCase().includes(k.toUpperCase())) return N(row[rk]);
+    }
+  }
+  return 0;
+}
+
+function getRegions(row) {
+  return {
+    gravAlarm:  col(row,'GRAVATAI - ALARME'),
+    gravCont:   col(row,'GRAVATAI - RONDAS CONTRATADAS'),
+    gravCort:   col(row,'GRAVATAI - RONDAS CORTESIA'),
+    cachAlarm:  col(row,'CACHOEIRINHA - ALARME'),
+    cachCont:   col(row,'CACHOEIRINHA - RONDAS CONTRATADAS'),
+    cachCort:   col(row,'CACHOEIRINHA - RONDAS CORTESIAS'),
+    canAlarm:   col(row,'CANOAS - ALARMES'),
+    canCont:    col(row,'CANOAS - RONDAS CONTRATADAS'),
+    canCort:    col(row,'CANOAS - RONDAS CORTESIA'),
+    poaCLNAlarm:col(row,'PORTO ALEGRE(centro/leste/norte) - ALARME'),
+    poaCLNCont: col(row,'PORTO ALEGRE(centro/leste/norte) - RONDAS CONTRATADAS'),
+    poaCLNCort: col(row,'PORTO ALEGRE(centro/leste/norte) - RONDAS CORTESIA'),
+    poaOZSAlarm:col(row,'PORTO ALEGRE(oeste/zona sul) - ALARMES'),
+    poaOZSCont: col(row,'PORTO ALEGRE(oeste/zona sul) - RONDAS CONTRATADAS'),
+    poaOZSCort: col(row,'PORTO ALEGRE(oeste/zona sul) - RONDAS CORTESIA'),
+  };
+}
+
+function getFuel(row) {
+  return {
+    tatica: col(row,'COMBUSTÍVEL EQUIPE TÁTICA','COMBUSTIVEL EQUIPE TATICA'),
+    tecnica:col(row,'COMBUSTIVEL EQUIPE TÉCNICA','COMBUSTIVEL EQUIPE TECNICA'),
+    superv: col(row,'COMBUSTÍVEL SUPERVISÃO','COMBUSTIVEL SUPERVISAO'),
+    comerc: col(row,'COMBUSTÍVEL COMERCIAL','COMBUSTIVEL COMERCIAL'),
+  };
+}
+
+// ══════════════════════════════════════════
+//  RENDER TUDO
+// ══════════════════════════════════════════
+function render(rows) {
+  const labels = rows.map(r => r['DATA INICIO'].substring(0,5));
+
+  // ── Totais agregados por região
+  let totals = { grav:0, cach:0, can:0, poaCLN:0, poaOZS:0 };
+  let totFuel = { tatica:0, tecnica:0, superv:0, comerc:0 };
+  let totMaint = 0, totAlarmes = 0, totContrat = 0, totCort = 0;
+
+  rows.forEach(r => {
+    const rg = getRegions(r);
+    const fu = getFuel(r);
+    totals.grav   += rg.gravAlarm + rg.gravCont + rg.gravCort;
+    totals.cach   += rg.cachAlarm + rg.cachCont + rg.cachCort;
+    totals.can    += rg.canAlarm  + rg.canCont  + rg.canCort;
+    totals.poaCLN += rg.poaCLNAlarm + rg.poaCLNCont + rg.poaCLNCort;
+    totals.poaOZS += rg.poaOZSAlarm + rg.poaOZSCont + rg.poaOZSCort;
+    totFuel.tatica  += fu.tatica;
+    totFuel.tecnica += fu.tecnica;
+    totFuel.superv  += fu.superv;
+    totFuel.comerc  += fu.comerc;
+    totMaint += N(r['GASTO DE MANUTENÇÃO MENSAL']);
+    totAlarmes  += rg.gravAlarm + rg.cachAlarm + rg.canAlarm + rg.poaCLNAlarm + rg.poaOZSAlarm;
+    totContrat  += rg.gravCont  + rg.cachCont  + rg.canCont  + rg.poaCLNCont  + rg.poaOZSCont;
+    totCort     += rg.gravCort  + rg.cachCort  + rg.canCort  + rg.poaCLNCort  + rg.poaOZSCort;
+  });
+
+  const totalDeslo = Object.values(totals).reduce((a,b)=>a+b,0);
+  const totalFuelAll = Object.values(totFuel).reduce((a,b)=>a+b,0);
+
+  // ── KPIs
+  kpi('k1', fmt(totalDeslo), `${rows.length} semanas · 5 regiões`);
+  kpi('k2', R(totalFuelAll), `Média ${R(totalFuelAll/rows.length)}/sem`);
+  kpi('k3', R(totMaint), `${rows.filter(r=>N(r['GASTO DE MANUTENÇÃO MENSAL'])>0).length} eventos`);
+  kpi('k4', rows.length.toString(), `${rows[0]['DATA INICIO']} → ${rows[rows.length-1]['DATA INICIO']}`);
+  kpi('k5', fmt(totAlarmes), `Cont: ${fmt(totContrat)} · Cort: ${fmt(totCort)}`);
+
+  document.getElementById('sub1').textContent =
+    `${rows.length} SEMANAS · 5 REGIÕES · ${fmt(totalDeslo)} DESLOCAMENTOS`;
+  document.getElementById('sub4').textContent =
+    `${rows.length} REGISTROS · ${rows[0]?.['DATA INICIO']} → ${rows[rows.length-1]?.['DATA INICIO']}`;
+  document.getElementById('footerR').textContent =
+    `${rows.length} registros · última entrada: ${rows[rows.length-1]?.['DATA INICIO']}`;
+
+  // ── Mini bars (visão geral)
+  const regionData = [
+    { name:'Gravataí',         val:totals.grav,   color:COLORS.gravatai },
+    { name:'Cachoeirinha',     val:totals.cach,   color:COLORS.cachoe },
+    { name:'Canoas',           val:totals.can,    color:COLORS.canoas },
+    { name:'POA Centro/L/N',   val:totals.poaCLN, color:COLORS.poaCLN },
+    { name:'POA Oeste/Z.Sul',  val:totals.poaOZS, color:COLORS.poaOZS },
+  ];
+  const maxR = Math.max(...regionData.map(d=>d.val));
+  document.getElementById('cityMinisBars').innerHTML = regionData.map(d=>`
+    <div class="mini-bar-item">
+      <div class="mbrow">
+        <span class="mblbl" style="color:${d.color}">${d.name}</span>
+        <span class="mbval" style="color:${d.color}">${fmt(d.val)}</span>
+      </div>
+      <div class="mbbg"><div class="mbfill" style="width:${d.val?((d.val/maxR)*100).toFixed(1):0}%;background:${d.color}"></div></div>
+    </div>
+  `).join('');
+
+  // ── Chart: deslocamentos por semana
+  const weekTotals = rows.map(r => {
+    const rg = getRegions(r);
+    return Object.values(rg).reduce((a,b)=>a+b,0);
+  });
+
+  destroyChart('cWeek');
+  charts.cWeek = new Chart(document.getElementById('cWeek'), {
+    type:'line',
+    data:{
+      labels,
+      datasets:[
+        { label:'Total', data:weekTotals, borderColor:COLORS.gravatai,
+          backgroundColor:'rgba(245,166,35,.07)', tension:.4, fill:true,
+          pointBackgroundColor:COLORS.gravatai, pointRadius:4, borderWidth:2 },
+        { label:'Cachoeirinha', data:rows.map(r=>{const g=getRegions(r);return g.cachAlarm+g.cachCont+g.cachCort}),
+          borderColor:COLORS.cachoe, tension:.4, pointRadius:3, borderWidth:1.5, borderDash:[3,3] },
+        { label:'POA C/L/N', data:rows.map(r=>{const g=getRegions(r);return g.poaCLNAlarm+g.poaCLNCont+g.poaCLNCort}),
+          borderColor:COLORS.poaCLN, tension:.4, pointRadius:3, borderWidth:1.5, borderDash:[3,3] },
+      ]
+    },
+    options:{ responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{labels:{color:'#64748b',font:{size:9,family:'Outfit'},boxWidth:9}}, tooltip:tooltipCfg()},
+      scales:scalesCfg() }
+  });
+
+  // ── Chart: combustível por setor última semana
+  const lastRow = rows[rows.length - 1];
+  const lastFuel = getFuel(lastRow);
+  destroyChart('cFuelSector');
+  charts.cFuelSector = new Chart(document.getElementById('cFuelSector'), {
+    type:'bar',
+    data:{
+      labels:['Tática','Técnica','Supervisão','Comercial'],
+      datasets:[{
+        data:[lastFuel.tatica,lastFuel.tecnica,lastFuel.superv,lastFuel.comerc],
+        backgroundColor:[COLORS.tatica,COLORS.tecnica,COLORS.superv,COLORS.comerc].map(c=>c+'cc'),
+        borderRadius:5,
+      }]
+    },
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}, tooltip:tooltipCfg()},
+      scales:scalesCfg(v=>'R$'+v.toLocaleString('pt-BR')) }
+  });
+
+  // ── Chart: tipos de evento acumulado
+  destroyChart('cEventType');
+  charts.cEventType = new Chart(document.getElementById('cEventType'), {
+    type:'doughnut',
+    data:{
+      labels:['Alarmes','Rondas Contratadas','Rondas Cortesias'],
+      datasets:[{
+        data:[totAlarmes, totContrat, totCort],
+        backgroundColor:['rgba(251,113,133,.8)','rgba(34,211,238,.8)','rgba(192,132,252,.8)'],
+        borderColor:'#0c0f18', borderWidth:3,
+      }]
+    },
+    options:{ responsive:true, maintainAspectRatio:false, cutout:'62%',
+      plugins:{
+        legend:{position:'bottom', labels:{color:'#64748b',font:{size:9,family:'Outfit'},boxWidth:10,padding:8}},
+        tooltip:tooltipCfg()
+      }
+    }
+  });
+
+  // ════════ ABA 2: CIDADES ════════
+  const cityDefs = [
+    { key:'grav',   name:'Gravataí',        color:COLORS.gravatai,
+      alarm:'gravAlarm', cont:'gravCont', cort:'gravCort' },
+    { key:'cach',   name:'Cachoeirinha',    color:COLORS.cachoe,
+      alarm:'cachAlarm', cont:'cachCont', cort:'cachCort' },
+    { key:'can',    name:'Canoas',          color:COLORS.canoas,
+      alarm:'canAlarm',  cont:'canCont',  cort:'canCort' },
+    { key:'poaCLN', name:'POA Centro/L/N',  color:COLORS.poaCLN,
+      alarm:'poaCLNAlarm', cont:'poaCLNCont', cort:'poaCLNCort' },
+    { key:'poaOZS', name:'POA Oeste/Z.Sul', color:COLORS.poaOZS,
+      alarm:'poaOZSAlarm', cont:'poaOZSCont', cort:'poaOZSCort' },
+  ];
+
+  // Calcular totais por tipo por cidade
+  const cityTotals = {};
+  cityDefs.forEach(cd => {
+    cityTotals[cd.key] = { alarm:0, cont:0, cort:0 };
+    rows.forEach(r => {
+      const rg = getRegions(r);
+      cityTotals[cd.key].alarm += rg[cd.alarm];
+      cityTotals[cd.key].cont  += rg[cd.cont];
+      cityTotals[cd.key].cort  += rg[cd.cort];
+    });
+  });
+
+  document.getElementById('cityCards').innerHTML = cityDefs.map(cd => {
+    const t = cityTotals[cd.key];
+    const total = t.alarm + t.cont + t.cort;
+    return `
+    <div class="city-card" style="--cc:${cd.color}">
+      <div class="city-name">${cd.name}</div>
+      <div class="city-total">${fmt(total)}</div>
+      <div class="city-total-lbl">Total de Deslocamentos</div>
+      <div class="event-row">
+        <span class="event-lbl">🚨 Alarmes</span>
+        <span class="event-val alarm">${fmt(t.alarm)}</span>
+      </div>
+      <div class="event-row">
+        <span class="event-lbl">🔵 Rondas Contrat.</span>
+        <span class="event-val contrat">${fmt(t.cont)}</span>
+      </div>
+      <div class="event-row">
+        <span class="event-lbl">🟣 Rondas Cortesia</span>
+        <span class="event-val cortesia">${fmt(t.cort)}</span>
+      </div>
+    </div>`;
+  }).join('');
+
+  // Chart: Alarmes por região evolução
+  destroyChart('cAlarmes');
+  charts.cAlarmes = new Chart(document.getElementById('cAlarmes'), {
+    type:'line',
+    data:{
+      labels,
+      datasets: cityDefs.map(cd => ({
+        label: cd.name,
+        data: rows.map(r => getRegions(r)[cd.alarm]),
+        borderColor: cd.color, tension:.4,
+        pointRadius:3, borderWidth:2,
+        backgroundColor:'transparent',
+      }))
+    },
+    options:{ responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{labels:{color:'#64748b',font:{size:9,family:'Outfit'},boxWidth:9}}, tooltip:tooltipCfg()},
+      scales:scalesCfg() }
+  });
+
+  // Chart: Rondas contratadas vs cortesias (barras empilhadas)
+  destroyChart('cRondas');
+  charts.cRondas = new Chart(document.getElementById('cRondas'), {
+    type:'bar',
+    data:{
+      labels,
+      datasets:[
+        { label:'Contratadas', data:rows.map(r=>{const g=getRegions(r);return g.gravCont+g.cachCont+g.canCont+g.poaCLNCont+g.poaOZSCont}),
+          backgroundColor:'rgba(34,211,238,.75)', borderRadius:3 },
+        { label:'Cortesias', data:rows.map(r=>{const g=getRegions(r);return g.gravCort+g.cachCort+g.canCort+g.poaCLNCort+g.poaOZSCort}),
+          backgroundColor:'rgba(192,132,252,.75)', borderRadius:3 },
+      ]
+    },
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{labels:{color:'#64748b',font:{size:9},boxWidth:9}}, tooltip:tooltipCfg()},
+      scales:{ ...scalesCfg(), x:{...scalesCfg().x, stacked:true}, y:{...scalesCfg().y, stacked:true} } }
+  });
+
+  // ════════ ABA 3: COMBUSTÍVEL ════════
+  const fuelDefs = [
+    { key:'tatica',  label:'Equipe Tática',  color:COLORS.tatica },
+    { key:'tecnica', label:'Técnica',         color:COLORS.tecnica },
+    { key:'superv',  label:'Supervisão',      color:COLORS.superv },
+    { key:'comerc',  label:'Comercial',       color:COLORS.comerc },
+  ];
+  const maxFuelSector = Math.max(...Object.values(totFuel));
+
+  document.getElementById('fuelCards').innerHTML = fuelDefs.map(fd => {
+    const tot = totFuel[fd.key];
+    const avg = rows.filter(r=>getFuel(r)[fd.key]>0).length;
+    return `
+    <div class="fuel-card">
+      <div class="fuel-sector">${fd.label}</div>
+      <div class="fuel-total" style="color:${fd.color}">${R(tot)}</div>
+      <div class="fuel-avg">Média: ${R(avg ? tot/avg : 0)}/semana com registro</div>
+      <div class="fuel-bar-bg">
+        <div class="fuel-bar-fill" style="width:${maxFuelSector?((tot/maxFuelSector)*100).toFixed(1):0}%;background:${fd.color}"></div>
+      </div>
+    </div>`;
+  }).join('');
+
+  // Chart: evolução combustível por setor
+  destroyChart('cFuelEvol');
+  charts.cFuelEvol = new Chart(document.getElementById('cFuelEvol'), {
+    type:'bar',
+    data:{
+      labels,
+      datasets: fuelDefs.map(fd => ({
+        label: fd.label,
+        data: rows.map(r => getFuel(r)[fd.key]),
+        backgroundColor: fd.color + 'bb',
+        borderRadius:3,
+      }))
+    },
+    options:{ responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{labels:{color:'#64748b',font:{size:9,family:'Outfit'},boxWidth:9}}, tooltip:tooltipCfg()},
+      scales:{ x:{...scalesCfg().x, stacked:true}, y:{...scalesCfg().y, stacked:true,
+        ticks:{...scalesCfg().y.ticks, callback:v=>'R$'+v.toLocaleString('pt-BR')}} } }
+  });
+
+  // Chart: participação por setor (pizza)
+  destroyChart('cFuelPie');
+  charts.cFuelPie = new Chart(document.getElementById('cFuelPie'), {
+    type:'doughnut',
+    data:{
+      labels: fuelDefs.map(fd=>fd.label),
+      datasets:[{
+        data: fuelDefs.map(fd=>totFuel[fd.key]),
+        backgroundColor: fuelDefs.map(fd=>fd.color+'cc'),
+        borderColor:'#0c0f18', borderWidth:3,
+      }]
+    },
+    options:{ responsive:true, maintainAspectRatio:false, cutout:'60%',
+      plugins:{
+        legend:{position:'bottom', labels:{color:'#64748b',font:{size:9,family:'Outfit'},boxWidth:10,padding:10}},
+        tooltip:{ ...tooltipCfg(), callbacks:{label:ctx=>' '+R(ctx.raw)+' ('+((ctx.raw/totalFuelAll)*100).toFixed(1)+'%)'}}
+      }
+    }
+  });
+
+  // ════════ ABA 4: TABELA ════════
+  const tbody = document.getElementById('tBody');
+  tbody.innerHTML = rows.map(r => {
+    const rg = getRegions(r);
+    const fu = getFuel(r);
+    const total = Object.values(rg).reduce((a,b)=>a+b,0);
+    const maint = N(r['GASTO DE MANUTENÇÃO MENSAL']);
+    const obs   = r['OBSERVAÇÕES'] || '';
+    const obsClean = obs.toLowerCase().replace(/sem obs|s\/n/,'').trim();
+
+    const fp = (v,cls) => v > 0 ? `<span class="pill ${cls}">${R(v)}</span>` : `<span class="pill p-dim">—</span>`;
+    const np = (v,cls) => v > 0 ? `<span class="pill ${cls}">${fmt(v)}</span>` : `<span style="color:var(--dim);font-size:9px">—</span>`;
+
+    return `<tr>
+      <td style="font-family:'JetBrains Mono';font-size:9px;color:var(--muted)">${r['DATA INICIO']}</td>
+      <td>${np(rg.gravAlarm,'p-rose')}</td>
+      <td>${np(rg.gravCont,'p-cyan')}</td>
+      <td>${np(rg.gravCort,'p-dim')}</td>
+      <td>${np(rg.cachAlarm,'p-rose')}</td>
+      <td>${np(rg.cachCont,'p-cyan')}</td>
+      <td>${np(rg.cachCort,'p-dim')}</td>
+      <td>${np(rg.canAlarm,'p-rose')}</td>
+      <td>${np(rg.canCont,'p-cyan')}</td>
+      <td>${np(rg.canCort,'p-dim')}</td>
+      <td>${np(rg.poaCLNAlarm,'p-rose')}</td>
+      <td>${np(rg.poaCLNCont,'p-cyan')}</td>
+      <td>${np(rg.poaCLNCort,'p-dim')}</td>
+      <td>${np(rg.poaOZSAlarm,'p-rose')}</td>
+      <td>${np(rg.poaOZSCont,'p-cyan')}</td>
+      <td>${np(rg.poaOZSCort,'p-dim')}</td>
+      <td><strong style="color:var(--gold)">${fmt(total)}</strong></td>
+      <td>${fp(fu.tatica,'p-gold')}</td>
+      <td>${fp(fu.tecnica,'p-cyan')}</td>
+      <td>${fp(fu.superv,'p-green')}</td>
+      <td>${fp(fu.comerc,'p-dim')}</td>
+      <td>${maint > 0 ? `<span class="pill p-rose">${R(maint)}</span>` : `<span class="pill p-dim">—</span>`}</td>
+      <td>${obsClean ? `<span class="pill p-obs" title="${obs}">${obsClean.substring(0,30)}${obsClean.length>30?'…':''}</span>` : `<span style="color:var(--dim);font-size:9px">—</span>`}</td>
+    </tr>`;
+  }).join('');
+}
+
+// ══════════════════════════════════════════
+//  INICIALIZAR
+// ══════════════════════════════════════════
+window.addEventListener('load', loadData);
+</script>
+</body>
+</html>
